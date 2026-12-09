@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; font-src 'self' data:">
+<title>Chess Reader</title>
+<link rel="stylesheet" href="src/styles.css">
+<link rel="stylesheet" href="src/pieces.css">
+</head>
+<body data-theme="dark">
+<div id="app">
+  <section id="pdfPane">
+    <div class="toolbar" id="pdfBar">
+      <button id="btnOpen" title="Open PDF (Ctrl+O)">Open</button>
+      <button id="btnRecent" title="Your saved books">Library ▾</button>
+      <button id="btnSidebar" title="Contents / bookmarks / search (Ctrl+\)">☰</button>
+      <span class="sep"></span>
+      <button id="prev" title="Previous page (PgUp / ←)">◀</button>
+      <input id="pageNum" type="number" min="1" value="1" title="Go to page (Ctrl+G)">
+      <span class="muted">/ <span id="pageCount">0</span></span>
+      <button id="next" title="Next page (PgDn / →)">▶</button>
+      <span class="sep"></span>
+      <button id="zoomOut" title="Zoom out (Ctrl+−)">−</button>
+      <select id="zoomSel" title="Zoom">
+        <option value="width">Fit width</option>
+        <option value="page">Fit page</option>
+        <option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option>
+        <option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option>
+        <option value="3">300%</option><option value="custom" hidden>Custom</option>
+      </select>
+      <button id="zoomIn" title="Zoom in (Ctrl+=)">+</button>
+      <button id="rotL" title="Rotate left">⟲</button>
+      <button id="rotR" title="Rotate right">⟳</button>
+      <select id="modeSel" title="Page layout">
+        <option value="scroll">Continuous</option>
+        <option value="single">Single page</option>
+      </select>
+      <select id="filterSel" title="Page colors">
+        <option value="none">Normal</option>
+        <option value="night">Night</option>
+        <option value="sepia">Sepia</option>
+      </select>
+      <button id="btnBookmark" title="Bookmark this page (Ctrl+B)">🔖</button>
+      <button id="btnSearch" title="Search in book (Ctrl+F)">🔍</button>
+      <button id="btnPrefs" title="Preferences">⚙</button>
+    </div>
+    <div class="pdfBody">
+      <aside id="sidebar" hidden>
+        <div class="tabs" id="sideTabs">
+          <button data-tab="toc" class="on">Contents</button>
+          <button data-tab="bm">Bookmarks</button>
+          <button data-tab="find">Search</button>
+          <button id="sbClose" class="xbtn" title="Close sidebar (Esc)">✕</button>
+        </div>
+        <div class="sidePane" id="tab-toc"></div>
+        <div class="sidePane" id="tab-bm" hidden></div>
+        <div class="sidePane" id="tab-find" hidden>
+          <form id="findForm"><input id="findInput" type="search" placeholder="Search text… (Enter)"><button>Go</button></form>
+          <div id="findStatus" class="muted small"></div>
+          <div id="findList"></div>
+        </div>
+      </aside>
+      <div id="sbSplit" title="Drag to resize"></div>
+      <div id="scroller" tabindex="0">
+        <div id="pages"></div>
+        <div id="empty">
+          <h2>No book open</h2>
+          <p>Press <b>Open</b>, hit <kbd>Ctrl+O</kbd>, or drop a PDF here.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="splitter" title="Drag to resize"></div>
+
+  <section id="chessPane">
+    <div class="chessHead">
+      <strong>Chess board</strong>
+      <button id="sfToggle" class="small" title="Turn Stockfish on/off">Engine: on</button>
+      <button id="sfArrowsBtn" class="small" title="Show/hide engine arrows on the board">Arrows: on</button>
+      <span id="evalTxt" class="muted small" title="Stockfish evaluation (White's perspective), depth reached"></span>
+      <span id="turnInfo" class="muted small"></span>
+    </div>
+    <div class="boardWrap"><div class="boardBox"><div id="evalBar" title="Stockfish evaluation"><div id="evalWhite"></div><span id="evalNum"></span></div><div id="board"></div><svg id="sfArrows" viewBox="0 0 80 80" aria-hidden="true"></svg><div id="bgrip" title="Drag to resize the board (double-click to reset)"></div></div></div>
+    <div id="sfLines" title="Stockfish top lines (click one to play its first move)"></div>
+    <div class="toolbar" id="navBar">
+      <button id="cStart" title="Start (Alt+↑)">|◀</button>
+      <button id="cBack" title="Back (Alt+←)">◀</button>
+      <button id="cFwd" title="Forward (Alt+→)">▶</button>
+      <button id="cEnd" title="End (Alt+↓)">▶|</button>
+      <span class="sep"></span>
+      <button id="cFlip" title="Flip board (Ctrl+Shift+F)">⇅ Flip</button>
+      <button id="cNew" title="New game / clear board">New</button>
+    </div>
+    <div class="tabs" id="chessTabs">
+      <button data-tab="moves" class="on">Moves</button>
+      <button data-tab="lines">Openings <span id="lineCount" class="badge">0</span></button>
+      <button data-tab="reps" title="Full opening repertoires, with a training mode">Repertoire <span id="repCount" class="badge">0</span></button>
+      <button data-tab="games">Games <span id="gameCount" class="badge">0</span></button>
+      <button data-tab="hist" title="Every board you clear or replace is kept here automatically">History <span id="histCount" class="badge">0</span></button>
+    </div>
+    <div class="cpane" id="c-moves">
+      <div id="moveList"></div>
+      <div id="gameStatus" class="muted small"></div>
+      <label class="cmtBox"><span id="cmtLabel" class="muted small">Comment</span><textarea id="cmt" rows="2" placeholder="Add a comment for this move…"></textarea></label>
+      <div class="row">
+        <button id="cPromote" title="Make this variation the main line">Make main line</button>
+        <button id="cDel" title="Delete this move and everything after it (Alt+Delete)">Delete from here</button>
+      </div>
+      <div class="row">
+        <button id="saveLine" class="accent">Save opening line</button>
+        <button id="saveGame" class="accent">Save game</button>
+      </div>
+      <div class="row">
+        <button id="saveRep" class="accent" title="Save the whole move tree (all branches) as a repertoire you can train">Save as repertoire</button>
+      </div>
+      <div class="row">
+        <button id="importPgn">Import PGN/FEN…</button>
+        <button id="copyPgn">Copy PGN</button>
+      </div>
+    </div>
+    <div class="cpane" id="c-lines" hidden>
+      <input id="lineFilter" type="search" placeholder="Filter openings…">
+      <div id="lineList" class="list"></div>
+      <div class="row"><button id="exportLines">Export PGN…</button></div>
+    </div>
+    <div class="cpane" id="c-reps" hidden>
+      <div id="repHome">
+        <input id="repFilter" type="search" placeholder="Filter repertoires…">
+        <div id="repList" class="list"></div>
+        <div class="row"><button id="exportReps">Export PGN…</button></div>
+      </div>
+      <div id="trainPane" class="trainBox" hidden>
+        <h4><span id="trTitle"></span> <span id="trSide" class="tag"></span></h4>
+        <div id="trMsg" class="trainMsg"></div>
+        <div id="trNote" class="trainNote"></div>
+        <div id="trPath" class="trainPath"></div>
+        <div class="trainStats">
+          <span>Lines <b id="trLines">0</b></span>
+          <span>Perfect <b id="trPerfect">0</b></span>
+          <span>Mistakes <b id="trMist">0</b></span>
+          <span>Accuracy <b id="trAcc">–</b></span>
+        </div>
+        <div class="row">
+          <button id="trHint" title="Highlight the piece to move">Hint</button>
+          <button id="trShow" title="Play the repertoire move (counts as a miss)">Show move</button>
+          <button id="trNext" class="accent" hidden>Next line ▶</button>
+        </div>
+        <div class="row">
+          <button id="trRestart" title="Abandon this line and start another">Restart line</button>
+          <button id="trStop">Stop training</button>
+        </div>
+      </div>
+    </div>
+    <div class="cpane" id="c-games" hidden>
+      <input id="gameFilter" type="search" placeholder="Filter games…">
+      <div id="gameList" class="list"></div>
+      <div class="row"><button id="exportGames">Export PGN…</button></div>
+    </div>
+    <div class="cpane" id="c-hist" hidden>
+      <div class="muted small">Boards are archived here automatically whenever you clear or replace them, so nothing is lost.</div>
+      <div id="histList" class="list"></div>
+      <div class="row"><button id="clearHist">Clear history</button></div>
+    </div>
+  </section>
+</div>
+
+<div id="menu" hidden></div>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div id="toast" hidden></div>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

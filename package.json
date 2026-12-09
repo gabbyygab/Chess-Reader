@@ -1,0 +1,19 @@
+{
+    "name": "chess-reader",
+    "version": "1.0.0",
+    "description": "PDF book reader with a side chess board",
+    "main": "main.js",
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "type": "commonjs",
+    "dependencies": {
+        "chess.js": "^1.4.0",
+        "chessground": "^9.2.1",
+        "electron": "^45.6.2",
+        "pdfjs-dist": "^6.5.438"
+    },
+    "scripts": {
+        "start": "electron ."
+    }
+}

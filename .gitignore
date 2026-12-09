@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.env
+*.log
+stockfish-windows-x86-64-universal/
