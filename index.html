@@ -15,10 +15,10 @@
       <button id="btnRecent" title="Your saved books">Library ▾</button>
       <button id="btnSidebar" title="Contents / bookmarks / search (Ctrl+\)">☰</button>
       <span class="sep"></span>
-      <button id="prev" title="Previous page (PgUp / ←)">◀</button>
+      <button id="prev" title="Previous page (PgUp)">◀</button>
       <input id="pageNum" type="number" min="1" value="1" title="Go to page (Ctrl+G)">
       <span class="muted">/ <span id="pageCount">0</span></span>
-      <button id="next" title="Next page (PgDn / →)">▶</button>
+      <button id="next" title="Next page (PgDn)">▶</button>
       <span class="sep"></span>
       <button id="zoomOut" title="Zoom out (Ctrl+−)">−</button>
       <select id="zoomSel" title="Zoom">
@@ -83,10 +83,11 @@
     </div>
     <div class="boardWrap"><div class="boardBox"><div id="evalBar" title="Stockfish evaluation"><div id="evalWhite"></div><span id="evalNum"></span></div><div id="board"></div><svg id="sfArrows" viewBox="0 0 80 80" aria-hidden="true"></svg><div id="bgrip" title="Drag to resize the board (double-click to reset)"></div></div></div>
     <div id="sfLines" title="Stockfish top lines (click one to play its first move)"></div>
+    <div id="sfExplain" title="Why Stockfish likes its top move"></div>
     <div class="toolbar" id="navBar">
       <button id="cStart" title="Start (Alt+↑)">|◀</button>
-      <button id="cBack" title="Back (Alt+←)">◀</button>
-      <button id="cFwd" title="Forward (Alt+→)">▶</button>
+      <button id="cBack" title="Back (←)">◀</button>
+      <button id="cFwd" title="Forward (→)">▶</button>
       <button id="cEnd" title="End (Alt+↓)">▶|</button>
       <span class="sep"></span>
       <button id="cFlip" title="Flip board (Ctrl+Shift+F)">⇅ Flip</button>

@@ -1,6 +1,7 @@
 import { PdfViewer } from './pdfviewer.js';
 import { Game, BoardView } from './board.js';
 import { Chess } from '../node_modules/chess.js/dist/esm/chess.js';
+import { explainLine } from './explain.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -416,7 +417,12 @@ function renderMoves() {
   const rc = game.root.comment ? `<span class="cmt" data-id="${game.root.id}">${esc(game.root.comment)}</span>` : '';
   const ml = $('#moveList');
   ml.innerHTML = rc + seq(game.root, 0) || '<span class="muted">Make a move on the board, or import a PGN. Playing a different move from an earlier position creates a branch.</span>';
-  ml.querySelector('.mv.cur')?.scrollIntoView({ block: 'nearest' });
+  const curEl = ml.querySelector('.mv.cur'); // scroll only the move list, never the page/pane
+  if (curEl) {
+    const r = curEl.getBoundingClientRect(), mr = ml.getBoundingClientRect();
+    if (r.top < mr.top) ml.scrollTop -= mr.top - r.top + 4;
+    else if (r.bottom > mr.bottom) ml.scrollTop += r.bottom - mr.bottom + 4;
+  }
 }
 
 function updateChess({ keepComment = false } = {}) {
@@ -1096,8 +1102,20 @@ function sfDrawArrows(parsed) {
   }
   svg.innerHTML = h;
 }
+function sfExplain(m) {
+  const host = $('#sfExplain');
+  const ex = m && m.lines && m.lines[0] && prefs().sfOn && !trainer ? explainLine(m.fen, m.lines[0]) : null;
+  if (!ex) { host.innerHTML = ''; host.dataset.h = ''; return; }
+  const html = `<b>${esc(ex.us)} should play ${esc(ex.san)}</b> <span class="muted">(${esc(ex.desc)})</span>` +
+    `<ul>${[...ex.why, ...ex.impact].map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` +
+    (ex.next ? `<div>${esc(ex.next)}</div>` : '') + `<div>${esc(ex.eval)}</div><div class="muted">${esc(ex.advice)}</div>` +
+    (ex.themes.length ? `<details class="posDeep"${sfUI.deepOpen ? ' open' : ''}><summary>Position breakdown</summary>${ex.themes.map((t) => `<h5>${esc(t.theme)}</h5><ul>${t.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`).join('')}</details>` : '');
+  if (host.dataset.h !== html) { host.dataset.h = html; host.innerHTML = html; } // skip identical re-renders (keeps scroll/open state)
+  const dt = host.querySelector('.posDeep'); if (dt) dt.ontoggle = () => { sfUI.deepOpen = dt.open; };
+}
 function sfShowLines(m) {
   const host = $('#sfLines');
+  sfExplain(m);
   if (!m || !m.lines || !m.lines.length || !prefs().sfOn || trainer) { host.innerHTML = ''; sfDrawArrows(null); return; }
   const parsed = m.lines.map((l) => sfLineSan(m.fen, l.pv));
   const num = Number(m.fen.split(' ')[5]) || 1;
@@ -1262,12 +1280,12 @@ document.addEventListener('keydown', (e) => {
     if (m) { e.preventDefault(); return nav(m); }
     if (k === 'Delete') { e.preventDefault(); return deleteHere(); }
   }
-  if (inField || ctrl || e.altKey || !viewer.loaded) return;
-  if (e.target.closest('#chessPane') || e.target.closest('#sidebar')) return;
+  if (inField || ctrl || e.altKey) return;
+  if ((k === 'ArrowRight' || k === 'ArrowLeft') && !e.target.closest('#sidebar')) { e.preventDefault(); return nav(k === 'ArrowRight' ? () => game.forward() : () => game.back()); }
+  if (!viewer.loaded) return;
+  if (e.target.closest('#sidebar')) return;
   const sc = scroller;
-  if (k === 'ArrowRight') { e.preventDefault(); viewer.next(); }
-  else if (k === 'ArrowLeft') { e.preventDefault(); viewer.prev(); }
-  else if (k === 'Home') { e.preventDefault(); viewer.goTo(1); }
+  if (k === 'Home') { e.preventDefault(); viewer.goTo(1); }
   else if (k === 'End') { e.preventDefault(); viewer.goTo(viewer.numPages); }
   else if (viewer.mode === 'single' && (k === 'PageDown' || k === ' ') && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4) { e.preventDefault(); viewer.next(); }
   else if (viewer.mode === 'single' && k === 'PageUp' && sc.scrollTop <= 0) { e.preventDefault(); viewer.prev(); }
